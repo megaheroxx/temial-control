@@ -229,6 +229,14 @@ test('a brew cancelled at the Temial itself ends right away', async () => {
   await waitFor(() => app.history.list(1)[0].status === 'cancelled')
   assert.equal(hub.get(SERIAL)?.brewStatus?.remainingTotalTime, 0)
 
+  // "Completed" at the end of a cancel still counts as cancelled.
+  await startBrew('Abbruch-Ende')
+  sendFromDevice('deviceStatus', { lidClosed: true, deviceState: 1 })
+  await waitFor(() => hub.get(SERIAL)?.deviceStatus?.deviceState === 1)
+  hub.get(SERIAL)!.deviceStatus!.deviceState = 6
+  sendFromDevice('brewStatus', { remainingTotalTime: 90, temperature: 80, phase: 8 })
+  await waitFor(() => app.history.list(1)[0].status === 'cancelled')
+
   // Device state 0 without a final report: over.
   await startBrew('Ohne-Meldung')
   sendFromDevice('deviceStatus', { lidClosed: true, deviceState: 0 })

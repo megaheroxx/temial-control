@@ -58,7 +58,7 @@ const COMMAND_MATCH_MS = 90_000
 const CANCEL_AFTER_PAUSE_MS = 5_000
 /**
  * Brew status phases as the original app names them:
- * 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused, 6 cancelled, 8 completed.
+ * 0 starting, 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused, 6 cancelled, 8 completed.
  */
 const PHASE_PAUSED = 5
 const PHASE_CANCELLED = 6
@@ -342,7 +342,9 @@ export class DeviceHub extends EventEmitter {
         state.brewStatusAt = Date.now()
         // Cancelled or completed at the Temial itself: the brew is over even if time was left.
         if (ended) {
-          this.#endBrew(state, brew.phase === PHASE_CANCELLED ? 'cancelled' : 'done', wasBrewing)
+          // The device also reports "completed" at the end of a cancel; then it is still in its cancelling state.
+          const cancelled = brew.phase === PHASE_CANCELLED || state.deviceStatus?.deviceState === DEVICE_STATE_CANCELLING
+          this.#endBrew(state, cancelled ? 'cancelled' : 'done', wasBrewing)
           this.record(serialNumber, 'brewStatus')
           break
         }

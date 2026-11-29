@@ -91,7 +91,7 @@ function isBrewing(state) {
 }
 
 /** Brew phases as the original Vorwerk app names them; unknown values are shown as they are. */
-const PHASES = [1, 2, 3, 4, 5, 6, 8]
+const PHASES = [0, 1, 2, 3, 4, 5, 6, 8]
 const phaseLabel = (phase) => PHASES.includes(phase) ? t(`phase.${phase}`) : String(phase ?? '–')
 
 function renderDevices() {
