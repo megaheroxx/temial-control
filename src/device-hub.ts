@@ -17,7 +17,7 @@ export type DeviceState = {
   brewStatusAt: number | null
   versions: VersionInfo | null
   lastBrew: (BrewRecipe & { sentAt: number }) | null
-  /** Set by our own pause/resume commands; the device's paused state is not known. */
+  /** Paused brew: from the device's phase, or from our own pause/resume until the device reports it. */
   paused: boolean
   /** Running multi-infusion brew: index of the current infusion (0-based) and total count. */
   session: (InfusionStep & { name: string }) | null
@@ -58,6 +58,8 @@ const COMMAND_MATCH_MS = 90_000
 const CANCEL_AFTER_PAUSE_MS = 5_000
 /** Brew status phase of a paused brew (the original app: 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused). */
 const PHASE_PAUSED = 5
+/** After our own pause, resume or cancel, the device's phase may lag behind for this long. */
+const PAUSE_SETTLE_MS = 5_000
 const LOG_SIZE = 100
 
 /**
@@ -74,8 +76,12 @@ export class DeviceHub extends EventEmitter {
   readonly #sessions = new Map<string, { recipe: BrewRecipe, display: TeaDisplay }>()
   /** Cancel commands waiting for the device to show its pause screen, keyed by serial number. */
   readonly #pendingCancels = new Map<string, { ws: WebSocket, timer: NodeJS.Timeout }>()
+  /** When we last sent pause, resume or cancel, keyed by serial number. */
+  readonly #pauseControlAt = new Map<string, number>()
   /** How long a cancel waits at most for the pause report; shorter in tests. */
   cancelAfterPauseMs = CANCEL_AFTER_PAUSE_MS
+  /** How long the device's phase is ignored after our own pause, resume or cancel; shorter in tests. */
+  pauseSettleMs = PAUSE_SETTLE_MS
 
   constructor() {
     super()
@@ -181,6 +187,7 @@ export class DeviceHub extends EventEmitter {
       this.record(serialNumber, 'brewControl', action)
     }
     state.paused = action === 'pause'
+    this.#pauseControlAt.set(serialNumber, Date.now())
     if (action === 'cancel') {
       this.#endSession(state)
       state.scheduled = null
@@ -309,6 +316,10 @@ export class DeviceHub extends EventEmitter {
         state.brewStatus = brew
         state.brewStatusAt = Date.now()
         if (brew?.phase === PHASE_PAUSED) this.#sendPendingCancel(serialNumber)
+        // Follow the device, also when it was paused or resumed at the Temial itself.
+        if (typeof brew?.phase === 'number' && Date.now() - (this.#pauseControlAt.get(serialNumber) ?? 0) > this.pauseSettleMs) {
+          state.paused = brew.phase === PHASE_PAUSED
+        }
         this.record(serialNumber, 'brewStatus')
         break
       }

@@ -219,7 +219,7 @@ Entity IDs depend on the serial number and language. You can find them on the de
 
 ## Known limitations
 
-- What the numeric values `deviceState` and `activityState` mean is undocumented. For `phase` the original app uses 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense and 5 paused. The dashboard shows the values raw.
+- What the numeric values `deviceState` and `activityState` mean is undocumented. The dashboard shows them raw. For `phase` it uses the names of the original app: 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused.
 - Cancel, pause and resume use the `remoteTea` command of Vorwerk's original app. Cleaning and descaling are still unknown.
 - Showing the preset's name on the Temial (`teaId` -30) comes from the original app and still has to be confirmed on a real device.
 - The value ranges in [src/validation.ts](src/validation.ts) are chosen conservatively. The device's real limits are unknown.

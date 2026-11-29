@@ -77,6 +77,10 @@ function isBrewing(state) {
   return Boolean(brew && brew.remainingTotalTime > 0 && Date.now() - state.brewStatusAt < 60_000)
 }
 
+/** Brew phases as the original Vorwerk app names them; unknown values are shown as they are. */
+const PHASES = [1, 2, 3, 4, 5]
+const phaseLabel = (phase) => PHASES.includes(phase) ? t(`phase.${phase}`) : String(phase ?? '–')
+
 function renderDevices() {
   renderQuickStatus()
   if (devices.size === 0) return
@@ -152,7 +156,7 @@ function renderDevice(state) {
       [t('device.tea'), state.lastBrew?.name || (brew.teaId === -20 || brew.teaId === -30 ? t('device.ownTea') : t('device.teaNumber', { id: brew.teaId }))],
       [t('device.temperature'), formatTemperature(brew.temperature)],
       [t('device.pumped'), `${Math.round(Number(brew.pumpedVolume))} ml`],
-      [t('device.phase'), String(brew.phase)],
+      [t('device.phase'), phaseLabel(brew.phase)],
     ]
     const actions = $('.brew-actions', card)
     actions.hidden = false

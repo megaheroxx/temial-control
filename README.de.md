@@ -218,7 +218,7 @@ Die Entity-IDs hängen von Seriennummer und Sprache ab. Du findest sie auf der G
 
 ## Bekannte Grenzen
 
-- Was die Zahlenwerte `deviceState` und `activityState` bedeuten, ist nicht dokumentiert. Für `phase` nutzt die Original-App 1 Vorspülen, 2 Aufheizen, 3 Ziehen, 4 bereit zum Ausgießen und 5 pausiert. Das Dashboard zeigt die Werte roh an.
+- Was die Zahlenwerte `deviceState` und `activityState` bedeuten, ist nicht dokumentiert. Das Dashboard zeigt sie roh an. Für `phase` nutzt es die Namen der Original-App: 1 Vorspülen, 2 Aufheizen, 3 Ziehen, 4 bereit zum Ausgießen, 5 pausiert.
 - Abbrechen, Pausieren und Fortsetzen nutzen den Befehl `remoteTea` der Original-App von Vorwerk. Reinigen und Entkalken sind weiterhin nicht bekannt.
 - Den Preset-Namen auf der Temial anzuzeigen (`teaId` -30) stammt aus der Original-App und muss am echten Gerät noch bestätigt werden.
 - Die Wertebereiche in [src/validation.ts](src/validation.ts) sind vorsichtig gewählt. Die echten Grenzen des Geräts sind unbekannt.

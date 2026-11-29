@@ -180,6 +180,28 @@ test('a running brew is paused before it is cancelled', async () => {
   await waitFor(() => app.hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 0)
 })
 
+test('the paused state follows the device', async () => {
+  const hub = app.hub
+  // A pause at the Temial itself is picked up from the phase.
+  hub.pauseSettleMs = 0
+  hub.get(SERIAL)!.paused = false
+  sendFromDevice('brewStatus', { remainingTotalTime: 90, temperature: 80, phase: 5 })
+  await waitFor(() => hub.get(SERIAL)?.paused === true)
+  sendFromDevice('brewStatus', { remainingTotalTime: 85, temperature: 80, phase: 3 })
+  await waitFor(() => hub.get(SERIAL)?.paused === false)
+
+  // Right after our own pause, a late "steeping" report does not undo it.
+  hub.pauseSettleMs = 5_000
+  const received = nextMessage(device)
+  await fetch(`${base}/api/devices/${SERIAL}/control`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'pause' }) })
+  await received
+  sendFromDevice('brewStatus', { remainingTotalTime: 84, temperature: 80, phase: 3 })
+  await waitFor(() => hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 84)
+  assert.equal(hub.get(SERIAL)?.paused, true)
+  sendFromDevice('brewingComplete', {})
+  await waitFor(() => hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 0)
+})
+
 test('brewingComplete ends the brew immediately', async () => {
   sendFromDevice('brewStatus', { remainingTotalTime: 90, temperature: 80 })
   await waitFor(() => app.hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 90)
