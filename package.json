@@ -1,6 +1,6 @@
 {
   "name": "temial-control",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "private": true,
   "description": "Self-hosted control centre for the Vorwerk Temial: local Freemial-compatible server with web dashboard",
   "license": "AGPL-3.0-or-later",
