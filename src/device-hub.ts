@@ -50,6 +50,11 @@ const HEARTBEAT_MS = 30_000
 const BREW_STALE_MS = 60_000
 /** A brew status this soon after our own command belongs to that command. */
 const COMMAND_MATCH_MS = 90_000
+/**
+ * A real Temial ignores remoteTea "cancel" while it is brewing; it only cancels from the pause screen
+ * (the one that asks "cancel?"). So a running brew is paused first and cancelled this long afterwards.
+ */
+const CANCEL_AFTER_PAUSE_MS = 2_000
 const LOG_SIZE = 100
 
 /**
@@ -64,6 +69,10 @@ export class DeviceHub extends EventEmitter {
   readonly #log: LogEntry[] = []
   /** Full recipes (and how the device labels them) of running multi-infusion brews, keyed by serial number. */
   readonly #sessions = new Map<string, { recipe: BrewRecipe, display: TeaDisplay }>()
+  /** Cancel commands waiting for the device to show its pause screen, keyed by serial number. */
+  readonly #pendingCancels = new Map<string, NodeJS.Timeout>()
+  /** How long a cancel waits after the pause it needs; shorter in tests. */
+  cancelAfterPauseMs = CANCEL_AFTER_PAUSE_MS
 
   constructor() {
     super()
@@ -129,6 +138,7 @@ export class DeviceHub extends EventEmitter {
     const state = this.#devices.get(serialNumber)
     if (!ws || !state?.connected) return false
 
+    this.#clearPendingCancel(serialNumber)
     ws.send(JSON.stringify(brewTeaMessage(serialNumber, recipe, step, startInSeconds, display)))
     const startsAt = Date.now() + startInSeconds * 1000
     state.scheduled = startInSeconds > DEFAULT_START_DELAY ? { name: recipe.name, startsAt } : null
@@ -157,19 +167,38 @@ export class DeviceHub extends EventEmitter {
     const state = this.#devices.get(serialNumber)
     if (!ws || !state?.connected) return false
 
-    ws.send(JSON.stringify(remoteTeaMessage(serialNumber, action)))
+    this.#clearPendingCancel(serialNumber)
+    if (action === 'cancel' && isBrewing(state) && !state.paused) {
+      ws.send(JSON.stringify(remoteTeaMessage(serialNumber, 'pause')))
+      this.record(serialNumber, 'brewControl', 'pause')
+      this.#pendingCancels.set(serialNumber, setTimeout(() => {
+        this.#pendingCancels.delete(serialNumber)
+        if (this.#sockets.get(serialNumber) !== ws) return
+        ws.send(JSON.stringify(remoteTeaMessage(serialNumber, 'cancel')))
+        this.record(serialNumber, 'brewControl', 'cancel')
+      }, this.cancelAfterPauseMs))
+    } else {
+      ws.send(JSON.stringify(remoteTeaMessage(serialNumber, action)))
+      this.record(serialNumber, 'brewControl', action)
+    }
     state.paused = action === 'pause'
     if (action === 'cancel') {
       this.#endSession(state)
       state.scheduled = null
       this.emit('brewEnded', serialNumber, 'cancelled')
     }
-    this.record(serialNumber, 'brewControl', action)
     this.emit('device', state)
     return true
   }
 
+  #clearPendingCancel(serialNumber: string) {
+    clearTimeout(this.#pendingCancels.get(serialNumber))
+    this.#pendingCancels.delete(serialNumber)
+  }
+
   close() {
+    for (const timer of this.#pendingCancels.values()) clearTimeout(timer)
+    this.#pendingCancels.clear()
     for (const ws of this.#wss.clients) ws.terminate()
     this.#wss.close()
   }
@@ -250,8 +279,7 @@ export class DeviceHub extends EventEmitter {
         break
       case 'brewStatus': {
         const brew = content as BrewStatus
-        const wasBrewing = Boolean(state.brewStatus && state.brewStatus.remainingTotalTime > 0
-          && Date.now() - (state.brewStatusAt ?? 0) < BREW_STALE_MS)
+        const wasBrewing = isBrewing(state)
         // A timer brew starts long after the command, so it counts as ours while it is scheduled.
         const fromCommand = state.scheduled !== null
           || (state.lastBrew !== null && Date.now() - state.lastBrew.sentAt < COMMAND_MATCH_MS)
@@ -321,4 +349,10 @@ export class DeviceHub extends EventEmitter {
     console.log(new Date(entry.time).toISOString(), serialNumber, type)
     this.emit('log', entry)
   }
+}
+
+/** True while the device reports a running brew that is not stale. */
+function isBrewing(state: DeviceState): boolean {
+  return Boolean(state.brewStatus && state.brewStatus.remainingTotalTime > 0
+    && Date.now() - (state.brewStatusAt ?? 0) < BREW_STALE_MS)
 }

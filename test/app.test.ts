@@ -143,6 +143,29 @@ test('cancel, pause and resume are forwarded as remoteTea', async () => {
   assert.equal(bad.status, 400)
 })
 
+test('a running brew is paused before it is cancelled', async () => {
+  app.hub.cancelAfterPauseMs = 50
+  sendFromDevice('brewStatus', { remainingTotalTime: 120, temperature: 80 })
+  await waitFor(() => app.hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 120)
+  const pause = nextMessage(device)
+  const res = await fetch(`${base}/api/devices/${SERIAL}/control`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'cancel' }) })
+  assert.equal(res.status, 202)
+  assert.deepEqual((await pause).content, { action: 'pause', userId: 0 }, 'the Temial only cancels from its pause screen')
+  const cancel = nextMessage(device)
+  assert.deepEqual((await cancel).content, { action: 'cancel', userId: 0 })
+  assert.equal(app.hub.get(SERIAL)?.paused, false)
+
+  // Already paused: cancel goes out right away.
+  const paused = nextMessage(device)
+  await fetch(`${base}/api/devices/${SERIAL}/control`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'pause' }) })
+  await paused
+  const direct = nextMessage(device)
+  await fetch(`${base}/api/devices/${SERIAL}/control`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'cancel' }) })
+  assert.deepEqual((await direct).content, { action: 'cancel', userId: 0 })
+  sendFromDevice('brewingComplete', {})
+  await waitFor(() => app.hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 0)
+})
+
 test('brewingComplete ends the brew immediately', async () => {
   sendFromDevice('brewStatus', { remainingTotalTime: 90, temperature: 80 })
   await waitFor(() => app.hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 90)

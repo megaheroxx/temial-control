@@ -109,7 +109,7 @@ All routes live under `/api`. If `APP_TOKEN` is set, every request needs the hea
 | `GET` | `/api/devices` | All known devices with their latest status |
 | `POST` | `/api/devices/:serial/brew` | Brew. Body: `{ name, temperature, duration, volume, preWashTime }`, optionally `infusions: [{ temperature, duration }, …]` for further infusions (up to 5 in total) and `startInSeconds` for a timer (default 10, at most 86400). With `presetId` (and optionally `color`) the Temial shows the preset's name instead of "Manual tea" |
 | `POST` | `/api/devices/:serial/infusion` | Multiple infusions: `{ "action": "next" }` starts the next one, `{ "action": "done" }` finishes the session |
-| `POST` | `/api/devices/:serial/control` | Control a running brew. Body: `{ "action": "cancel" }`, `"pause"` or `"resume"` |
+| `POST` | `/api/devices/:serial/control` | Control a running brew. Body: `{ "action": "cancel" }`, `"pause"` or `"resume"`. The Temial only cancels from its pause screen, so a running brew is paused first and cancelled two seconds later |
 | `GET` | `/api/usage` | Number of brews per tea name (without cancelled ones) |
 | `GET` | `/api/stats` | Statistics: cups today, this week, in total, litres, last 7 days, favourite teas |
 | `GET` | `/api/history?limit=50` | History of brews, newest first |
