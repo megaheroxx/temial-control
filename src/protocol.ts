@@ -25,6 +25,8 @@ export type DeviceStatus = {
   softwareVersion: string
   hardwareVersion: string
   userId: number
+  /** Set while the device shows an error, like "Code 36". */
+  errorNumber?: number | null
 }
 
 export type BrewStatus = {

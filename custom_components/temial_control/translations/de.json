@@ -56,6 +56,25 @@
       },
       "water_hardness": {
         "name": "Wasserhärte"
+      },
+      "fresh_water": {
+        "name": "Restliches Frischwasser"
+      },
+      "activity": {
+        "name": "Aktivität",
+        "state": {
+          "ready": "Bereit",
+          "in_use": "In Verwendung",
+          "brewing": "Brüht",
+          "cleaning_short": "Kurzspülung",
+          "cleaning_long": "Reinigung",
+          "descaling": "Entkalken",
+          "pump_draining": "Restentleerung der Pumpe",
+          "error": "Fehler"
+        }
+      },
+      "error_code": {
+        "name": "Fehlercode"
       }
     },
     "binary_sensor": {
@@ -79,6 +98,15 @@
       },
       "waste_tank_missing": {
         "name": "Abwassertank fehlt"
+      },
+      "descaling_recommended": {
+        "name": "Entkalken empfohlen"
+      },
+      "cleaning_recommended": {
+        "name": "Reinigung empfohlen"
+      },
+      "filter_change_recommended": {
+        "name": "Filterwechsel empfohlen"
       }
     },
     "button": {

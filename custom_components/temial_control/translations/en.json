@@ -56,6 +56,25 @@
       },
       "water_hardness": {
         "name": "Water hardness"
+      },
+      "fresh_water": {
+        "name": "Remaining fresh water"
+      },
+      "activity": {
+        "name": "Activity",
+        "state": {
+          "ready": "Ready",
+          "in_use": "In use",
+          "brewing": "Brewing",
+          "cleaning_short": "Short rinse",
+          "cleaning_long": "Cleaning",
+          "descaling": "Descaling",
+          "pump_draining": "Emptying the pump",
+          "error": "Error"
+        }
+      },
+      "error_code": {
+        "name": "Error code"
       }
     },
     "binary_sensor": {
@@ -79,6 +98,15 @@
       },
       "waste_tank_missing": {
         "name": "Waste water tank missing"
+      },
+      "descaling_recommended": {
+        "name": "Descaling recommended"
+      },
+      "cleaning_recommended": {
+        "name": "Cleaning recommended"
+      },
+      "filter_change_recommended": {
+        "name": "Filter change recommended"
       }
     },
     "button": {

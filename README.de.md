@@ -6,7 +6,7 @@ Eigene Steuerzentrale für die **Vorwerk Temial**. Vorwerk hat die Cloud im Juli
 
 Die Temial verbindet sich per WebSocket direkt mit dieser App, sie ist also selbst der Freemial-kompatible Server. Dazu kommen:
 
-- **Web-Dashboard**: Live-Status (Deckel, Brühkammer, Frischwasser, Abwassertank, WLAN, Firmware) und Fortschritt des Brühvorgangs
+- **Web-Dashboard**: Live-Status (Deckel, Brühkammer, Frischwasser, Abwassertank, WLAN, Firmware), Fortschritt des Brühvorgangs, Fehlercodes und Wartungshinweise (Entkalken, Reinigung, Filterwechsel)
 - **Schnellstart-Ansicht**: kompaktes Raster aller Presets; Tee doppeltippen startet das Brühen, unten eine kleine Statusleiste. Das Dashboard merkt sich die zuletzt genutzte Ansicht
 - **Tee brühen**: Name, Temperatur, Ziehzeit, Menge und Vorspülzeit frei wählbar
 - **Mehrere Aufgüsse**: bis zu 5 Aufgüsse derselben Blätter, jeder mit eigener Temperatur und Ziehzeit
@@ -135,7 +135,7 @@ curl -X POST http://localhost:3000/api/devices/123456789/brew \
 Unter [android/](android/) liegt eine native Android-App (ab Android 8):
 
 - zeigt das Dashboard deines Servers als App
-- **Benachrichtigungen**, auch bei geschlossener App: „Dein Tee ist fertig“, „Frischwasser auffüllen“, „Abwassertank leeren“
+- **Benachrichtigungen**, auch bei geschlossener App: „Dein Tee ist fertig“, „Frischwasser auffüllen“, „Abwassertank leeren“, Fehlercodes und „Entkalken empfohlen“
 - Fortschritt mit Restzeit in der Benachrichtigungsleiste, während die Temial brüht
 - startet die Benachrichtigungen nach einem Neustart des Handys von selbst
 - **richtet neue Temials direkt vom Handy ein:** QR-Code mit der Kamera scannen, Handy verbindet sich selbst mit dem WLAN der Temial (oder du verbindest dich von Hand) und überträgt Heim-WLAN und Server-Adresse. Dafür braucht es keinen Laptop, und der Server darf per Docker auf dem NAS laufen.
@@ -166,8 +166,8 @@ Danach unter **Einstellungen → Geräte & Dienste → Integration hinzufügen �
 
 | Typ | Entitäten |
 |---|---|
-| Sensoren | Restzeit, Brühtemperatur, Gepumpte Menge, Letzter Tee, dazu als Diagnose Brühphase, WLAN-Signal, Firmware und Wasserhärte |
-| Binärsensoren | Verbunden, Brüht, Deckel geschlossen, Brühkammer eingesetzt, Frischwasser fehlt, Abwassertank voll, Abwassertank fehlt |
+| Sensoren | Aktivität (bereit, in Verwendung, brüht, Kurzspülung, Reinigung, Entkalken, Restentleerung der Pumpe, Fehler), Fehlercode, Restzeit, Brühtemperatur, Gepumpte Menge, Restliches Frischwasser, Letzter Tee, dazu als Diagnose Brühphase, WLAN-Signal, Firmware und Wasserhärte |
+| Binärsensoren | Verbunden, Brüht, Deckel geschlossen, Brühkammer eingesetzt, Frischwasser fehlt, Abwassertank voll, Abwassertank fehlt, Entkalken empfohlen, Reinigung empfohlen, Filterwechsel empfohlen |
 | Buttons | „… brühen“ für jedes Preset aus der App. Neue Presets erscheinen automatisch. |
 
 Änderungen kommen sofort über den Event-Stream der App an. Zusätzlich fragt die Integration alle 30 Sekunden ab, falls der Stream abreißt.
@@ -218,7 +218,7 @@ Die Entity-IDs hängen von Seriennummer und Sprache ab. Du findest sie auf der G
 
 ## Bekannte Grenzen
 
-- Was die Zahlenwerte `deviceState` und `activityState` bedeuten, ist nicht dokumentiert. Das Dashboard zeigt sie roh an. Für `phase` nutzt es die Namen der Original-App: 1 Vorspülen, 2 Aufheizen, 3 Ziehen, 4 bereit zum Ausgießen, 5 pausiert.
+- Die Bedeutung der Gerätewerte stammt aus der Original-App: `deviceState` 0 bereit, 2 Kurzspülung, 3 Reinigung, 4 Entkalken, 5 Restentleerung der Pumpe, 6 brüht; `phase` 1 Vorspülen, 2 Aufheizen, 3 Ziehen, 4 bereit zum Ausgießen, 5 pausiert; `descaling`, `cleaningShort`, `cleaningLong` und `filterChange` 1 oder 2 heißen fällig. Was die einzelnen Fehlercodes bedeuten, ist unbekannt; die Original-App zeigte nur die Nummer.
 - Abbrechen, Pausieren und Fortsetzen nutzen den Befehl `remoteTea` der Original-App von Vorwerk. Reinigen und Entkalken sind weiterhin nicht bekannt.
 - Den Preset-Namen auf der Temial anzuzeigen (`teaId` -30) stammt aus der Original-App und muss am echten Gerät noch bestätigt werden.
 - Die Wertebereiche in [src/validation.ts](src/validation.ts) sind vorsichtig gewählt. Die echten Grenzen des Geräts sind unbekannt.

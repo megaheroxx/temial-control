@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -46,6 +46,8 @@ async def test_entities_reflect_device_state(hass: HomeAssistant, aioclient_mock
     assert hass.states.get(f"sensor.{PREFIX}_pumped_volume").state == "260"
     assert hass.states.get(f"sensor.{PREFIX}_last_tea").state == "Sencha"
     assert hass.states.get(f"sensor.{PREFIX}_firmware").state == "6.5.2"
+    assert hass.states.get(f"sensor.{PREFIX}_activity").state == "brewing"
+    assert hass.states.get(f"sensor.{PREFIX}_remaining_fresh_water").state == "850"
     assert hass.states.get(f"binary_sensor.{PREFIX}_connected").state == STATE_ON
     assert hass.states.get(f"binary_sensor.{PREFIX}_brewing").state == STATE_ON
     assert hass.states.get(f"binary_sensor.{PREFIX}_lid_closed").state == STATE_ON
@@ -57,6 +59,26 @@ async def test_entities_reflect_device_state(hass: HomeAssistant, aioclient_mock
     device = temial_device(hass)
     assert device.manufacturer == "Vorwerk"
     assert device.sw_version == "6.5.2"
+
+
+async def test_maintenance_hints_and_activity(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    status = {**make_device()["deviceStatus"], "deviceState": 4, "activityState": 0,
+              "descaling": 1, "cleaningShort": 0, "cleaningLong": 2, "filterChange": 0}
+    await setup_integration(hass, aioclient_mock, devices=[make_device(deviceStatus=status, brewStatusAt=0)])
+
+    assert hass.states.get(f"binary_sensor.{PREFIX}_descaling_recommended").state == STATE_ON
+    assert hass.states.get(f"binary_sensor.{PREFIX}_cleaning_recommended").state == STATE_ON
+    assert hass.states.get(f"binary_sensor.{PREFIX}_filter_change_recommended").state == STATE_OFF
+    assert hass.states.get(f"sensor.{PREFIX}_activity").state == "descaling"
+    assert hass.states.get(f"sensor.{PREFIX}_error_code").state == STATE_UNKNOWN
+
+
+async def test_error_code(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    status = {**make_device()["deviceStatus"], "deviceState": 0, "errorNumber": 36}
+    await setup_integration(hass, aioclient_mock, devices=[make_device(deviceStatus=status, brewStatusAt=0)])
+
+    assert hass.states.get(f"sensor.{PREFIX}_activity").state == "error"
+    assert hass.states.get(f"sensor.{PREFIX}_error_code").state == "36"
 
 
 async def test_finished_brew_and_offline_device(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

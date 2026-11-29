@@ -85,4 +85,10 @@
     <string name="problem_waste_missing" formatted="false">Insert the waste water tank</string>
     <string name="problem_chamber" formatted="false">Insert the brewing chamber</string>
     <string name="default_tea" formatted="false">Your tea</string>
+    <string name="problem_error">Error %1$d on the Temial</string>
+    <string name="hint_descaling" formatted="false">Descaling recommended</string>
+    <string name="hint_cleaning" formatted="false">Cleaning recommended</string>
+    <string name="hint_filter" formatted="false">Filter change recommended</string>
+    <string name="alert_hint_text" formatted="false">Follow the instructions on the Temial\'s display.</string>
+    <string name="status_ready_hint">Temial ready · %1$s</string>
 </resources>

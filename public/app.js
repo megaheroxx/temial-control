@@ -32,6 +32,19 @@ const PROBLEMS = [
   [(s) => !s.lidClosed, 'problem.lid'],
 ]
 
+// Device states of maintenance programmes (the original app: 2 short rinse, 3 cleaning, 4 descaling, 5 emptying the pump).
+const MAINTENANCE = [2, 3, 4, 5]
+
+// Maintenance the device recommends; states 1 and 2 mean "due", as in the original app.
+const due = (value) => value === 1 || value === 2
+const HINTS = [
+  [(s) => due(s.descaling), 'hint.descaling'],
+  [(s) => due(s.cleaningShort) || due(s.cleaningLong), 'hint.cleaning'],
+  [(s) => due(s.filterChange), 'hint.filter'],
+]
+
+const hasError = (status) => status?.errorNumber != null
+
 // --- Formatting -------------------------------------------------------------
 
 const formatTime = (ms) => new Date(ms).toLocaleTimeString(locale)
@@ -99,6 +112,7 @@ function renderScreen(card, state) {
   }
 
   if (!state.connected) return set('offline', 'offline', t('device.offline'), t('device.waiting'))
+  if (hasError(status)) return set('problem', 'alert', t('device.error', { code: status.errorNumber }), t('device.errorText'))
 
   if (isBrewing(state)) {
     const brew = state.brewStatus
@@ -110,6 +124,7 @@ function renderScreen(card, state) {
     return set('brewing', null, state.lastBrew?.name || t('device.tea'), formatTemperature(brew.temperature))
   }
 
+  if (status && MAINTENANCE.includes(status.deviceState)) return set('ready', 'clock', t(`maintenance.${status.deviceState}`), t('maintenance.text'))
   const problem = status && PROBLEMS.find(([check]) => check(status))
   if (problem) return set('problem', 'alert', t(problem[1]), t('device.thenBrew'))
   if (state.scheduled && state.scheduled.startsAt > Date.now()) {
@@ -147,17 +162,19 @@ function renderDevice(state) {
     ]
     $('.checks', card).replaceChildren(
       ...checks.map(([ok, label]) => el('li', { className: ok ? 'ok' : 'bad' }, label)),
+      ...HINTS.filter(([check]) => check(status)).map(([, key]) => el('li', { className: 'warn' }, t(key))),
     )
   }
 
   if (state.connected && isBrewing(state)) {
     const brew = state.brewStatus
     const stats = [
-      [t('device.tea'), state.lastBrew?.name || (brew.teaId === -20 || brew.teaId === -30 ? t('device.ownTea') : t('device.teaNumber', { id: brew.teaId }))],
+      [t('device.tea'), state.lastBrew?.name || (brew.teaId == null || brew.teaId === -20 || brew.teaId === -30 ? t('device.ownTea') : t('device.teaNumber', { id: brew.teaId }))],
       [t('device.temperature'), formatTemperature(brew.temperature)],
       [t('device.pumped'), `${Math.round(Number(brew.pumpedVolume))} ml`],
       [t('device.phase'), phaseLabel(brew.phase)],
     ]
+    if (brew.estimatedRemainingVolumeFreshWater > 0) stats.push([t('device.freshWater'), `~${Math.round(brew.estimatedRemainingVolumeFreshWater)} ml`])
     const actions = $('.brew-actions', card)
     actions.hidden = false
     const pause = $('.pause-button', card)
@@ -779,7 +796,16 @@ function renderQuickStatus() {
   } else if (state) {
     const status = state.deviceStatus
     const problem = status && PROBLEMS.find(([check]) => check(status))
-    if (problem) {
+    const hint = status && HINTS.find(([check]) => check(status))
+    if (hasError(status)) {
+      kind = 'problem'
+      title = t('device.error', { code: status.errorNumber })
+      sub = t('device.errorText')
+    } else if (MAINTENANCE.includes(status?.deviceState)) {
+      kind = 'ready'
+      title = t(`maintenance.${status.deviceState}`)
+      sub = t('maintenance.text')
+    } else if (problem) {
       kind = 'problem'
       title = t(problem[1])
     } else if (state.scheduled && state.scheduled.startsAt > Date.now()) {
@@ -801,7 +827,7 @@ function renderQuickStatus() {
     } else {
       kind = 'ready'
       title = status ? t('device.ready') : t('device.connected')
-      sub = status ? '' : t('device.waitingStatus')
+      sub = status ? (hint ? t(hint[1]) : '') : t('device.waitingStatus')
     }
   }
 

@@ -38,6 +38,8 @@ class WatchService : Service() {
         val remaining: Int,
         val total: Int,
         val problem: String?,
+        /** Maintenance the device recommends (descaling, cleaning, filter), otherwise null. */
+        val hint: String?,
         /** Infusion number and total while a multi-infusion brew is running, otherwise null. */
         val infusion: Pair<Int, Int>?,
         /** Name and start time (epoch ms) of a brew planned with a timer. */
@@ -193,6 +195,9 @@ class WatchService : Service() {
         if (now.problem != null && now.problem != previous.problem && now.connected) {
             alert(ID_PROBLEM, now.problem, getString(R.string.alert_fix_at_temial))
         }
+        if (now.hint != null && now.hint != previous.hint && now.connected) {
+            alert(ID_HINT, now.hint, getString(R.string.alert_hint_text))
+        }
         return previous != now
     }
 
@@ -205,12 +210,21 @@ class WatchService : Service() {
             brew.optInt("estimatedTimePrewash") + brew.optInt("estimatedTimeHeating") + brew.optInt("estimatedTimeBrewing")
         val problem = status?.let {
             when {
+                it.has("errorNumber") && !it.isNull("errorNumber") -> getString(R.string.problem_error, it.optInt("errorNumber"))
                 !it.optBoolean("enoughFreshWater", true) -> getString(R.string.problem_water)
                 it.optBoolean("wasteWaterTankFull", false) -> getString(R.string.problem_waste_full)
                 !it.optBoolean("wasteWaterTankPresent", true) -> getString(R.string.problem_waste_missing)
                 !it.optBoolean("chamberPresent", true) -> getString(R.string.problem_chamber)
                 else -> null
             }
+        }
+        // States 1 and 2 mean "due", as in the original app.
+        fun due(key: String) = status?.optInt(key, 0)?.let { it == 1 || it == 2 } ?: false
+        val hint = when {
+            due("descaling") -> getString(R.string.hint_descaling)
+            due("cleaningShort") || due("cleaningLong") -> getString(R.string.hint_cleaning)
+            due("filterChange") -> getString(R.string.hint_filter)
+            else -> null
         }
         return Snapshot(
             connected = device.optBoolean("connected"),
@@ -219,6 +233,7 @@ class WatchService : Service() {
             remaining = remaining,
             total = total,
             problem = problem,
+            hint = hint,
             infusion = device.optJSONObject("session")?.let { it.optInt("index") + 1 to it.optInt("total") },
             scheduled = device.optJSONObject("scheduled")
                 ?.let { it.optString("name") to it.optLong("startsAt") }
@@ -240,6 +255,8 @@ class WatchService : Service() {
             }
             all.any { it.connected && it.problem != null } ->
                 showStatus(all.first { it.connected && it.problem != null }.problem!!, null)
+            all.any { it.connected && it.hint != null } ->
+                showStatus(getString(R.string.status_ready_hint, all.first { it.connected && it.hint != null }.hint), null)
             all.any { it.connected } -> showStatus(getString(R.string.status_ready), null)
             all.isNotEmpty() -> showStatus(getString(R.string.status_offline), null)
             else -> showStatus(getString(R.string.status_no_device), null)
@@ -291,6 +308,7 @@ class WatchService : Service() {
         private const val ID_STATUS = 1
         private const val ID_TEA = 2
         private const val ID_PROBLEM = 3
+        private const val ID_HINT = 4
         private const val BREW_STALE_MS = 60_000L
 
         private fun formatClock(epochMs: Long): String =

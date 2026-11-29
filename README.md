@@ -6,7 +6,7 @@ A self-hosted control centre for the **Vorwerk Temial**. Vorwerk shut down the c
 
 The Temial connects directly to this app over WebSocket, so the app itself is the Freemial-compatible server. On top of that you get:
 
-- **Web dashboard**: live status (lid, brewing chamber, fresh water, waste water tank, Wi-Fi, firmware) and brewing progress
+- **Web dashboard**: live status (lid, brewing chamber, fresh water, waste water tank, Wi-Fi, firmware), brewing progress, error codes and maintenance hints (descaling, cleaning, filter change)
 - **Quick start view**: a compact grid of all presets; double-tap a tea to start brewing, with a small status bar at the bottom. The dashboard remembers which view you used last
 - **Brew tea**: freely choose name, temperature, steeping time, volume and pre-wash time
 - **Multiple infusions**: up to 5 infusions of the same leaves, each with its own temperature and steeping time
@@ -136,7 +136,7 @@ curl -X POST http://localhost:3000/api/devices/123456789/brew \
 [android/](android/) contains a native Android app (Android 8 and newer):
 
 - shows your server's dashboard as an app
-- **notifications**, even with the app closed: "Your tea is ready", "Refill fresh water", "Empty the waste water tank"
+- **notifications**, even with the app closed: "Your tea is ready", "Refill fresh water", "Empty the waste water tank", error codes and "Descaling recommended"
 - progress with remaining time in the notification shade while the Temial is brewing
 - restarts the notifications on its own after the phone reboots
 - **sets up new Temials right from the phone:** scan the QR code with the camera, the phone connects to the Temial's Wi-Fi by itself (or you connect manually) and sends your home Wi-Fi and server address. No laptop needed, and the server can stay in Docker on the NAS.
@@ -167,8 +167,8 @@ Then go to **Settings → Devices & services → Add integration → "Temial Con
 
 | Type | Entities |
 |---|---|
-| Sensors | Remaining time, brewing temperature, pumped volume, last tea, plus diagnostic brewing phase, Wi-Fi signal, firmware and water hardness |
-| Binary sensors | Connected, brewing, lid closed, brewing chamber inserted, fresh water missing, waste water tank full, waste water tank missing |
+| Sensors | Activity (ready, in use, brewing, short rinse, cleaning, descaling, emptying the pump, error), error code, remaining time, brewing temperature, pumped volume, remaining fresh water, last tea, plus diagnostic brewing phase, Wi-Fi signal, firmware and water hardness |
+| Binary sensors | Connected, brewing, lid closed, brewing chamber inserted, fresh water missing, waste water tank full, waste water tank missing, descaling recommended, cleaning recommended, filter change recommended |
 | Buttons | "Brew …" for every preset from the app. New presets appear automatically. |
 
 Changes arrive instantly via the app's event stream. In addition, the integration polls every 30 seconds in case the stream drops.
@@ -219,7 +219,7 @@ Entity IDs depend on the serial number and language. You can find them on the de
 
 ## Known limitations
 
-- What the numeric values `deviceState` and `activityState` mean is undocumented. The dashboard shows them raw. For `phase` it uses the names of the original app: 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused.
+- The meaning of the device's values comes from the original app: `deviceState` 0 ready, 2 short rinse, 3 cleaning, 4 descaling, 5 emptying the pump, 6 brewing; `phase` 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused; `descaling`, `cleaningShort`, `cleaningLong` and `filterChange` 1 or 2 mean due. What the individual error codes mean is unknown; the original app only showed the number.
 - Cancel, pause and resume use the `remoteTea` command of Vorwerk's original app. Cleaning and descaling are still unknown.
 - Showing the preset's name on the Temial (`teaId` -30) comes from the original app and still has to be confirmed on a real device.
 - The value ranges in [src/validation.ts](src/validation.ts) are chosen conservatively. The device's real limits are unknown.

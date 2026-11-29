@@ -84,4 +84,10 @@
     <string name="problem_waste_missing" formatted="false">Abwassertank einsetzen</string>
     <string name="problem_chamber" formatted="false">Brühkammer einsetzen</string>
     <string name="default_tea" formatted="false">Dein Tee</string>
+    <string name="problem_error">Fehler %1$d an der Temial</string>
+    <string name="hint_descaling" formatted="false">Entkalken empfohlen</string>
+    <string name="hint_cleaning" formatted="false">Reinigung empfohlen</string>
+    <string name="hint_filter" formatted="false">Filterwechsel empfohlen</string>
+    <string name="alert_hint_text" formatted="false">Folge den Anweisungen auf dem Display der Temial.</string>
+    <string name="status_ready_hint">Temial bereit · %1$s</string>
 </resources>

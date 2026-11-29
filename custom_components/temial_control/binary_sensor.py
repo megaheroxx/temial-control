@@ -35,6 +35,18 @@ def _status_flag(key: str, invert: bool = False) -> Callable[[dict[str, Any]], b
     return value
 
 
+def _recommended(*keys: str) -> Callable[[dict[str, Any]], bool | None]:
+    """Maintenance the device recommends; states 1 and 2 mean "due", as in the original app."""
+
+    def value(device: dict[str, Any]) -> bool | None:
+        states = [device_status(device).get(key) for key in keys]
+        if all(state is None for state in states):
+            return None
+        return any(state in (1, 2) for state in states)
+
+    return value
+
+
 BINARY_SENSORS: tuple[TemialBinarySensorDescription, ...] = (
     TemialBinarySensorDescription(
         key="connected",
@@ -77,6 +89,24 @@ BINARY_SENSORS: tuple[TemialBinarySensorDescription, ...] = (
         translation_key="waste_tank_missing",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=_status_flag("wasteWaterTankPresent", invert=True),
+    ),
+    TemialBinarySensorDescription(
+        key="descaling_recommended",
+        translation_key="descaling_recommended",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=_recommended("descaling"),
+    ),
+    TemialBinarySensorDescription(
+        key="cleaning_recommended",
+        translation_key="cleaning_recommended",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=_recommended("cleaningShort", "cleaningLong"),
+    ),
+    TemialBinarySensorDescription(
+        key="filter_change_recommended",
+        translation_key="filter_change_recommended",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=_recommended("filterChange"),
     ),
 )
 
