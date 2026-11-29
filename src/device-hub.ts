@@ -51,10 +51,13 @@ const BREW_STALE_MS = 60_000
 /** A brew status this soon after our own command belongs to that command. */
 const COMMAND_MATCH_MS = 90_000
 /**
- * A real Temial ignores remoteTea "cancel" while it is brewing; it only cancels from the pause screen
- * (the one that asks "cancel?"). So a running brew is paused first and cancelled this long afterwards.
+ * A real Temial ignores remoteTea "cancel" while it is brewing; it only cancels from its pause screen.
+ * Like the original app, a running brew is paused first and cancelled once the device reports
+ * PHASE_PAUSED, or after this long if that report does not come.
  */
-const CANCEL_AFTER_PAUSE_MS = 2_000
+const CANCEL_AFTER_PAUSE_MS = 5_000
+/** Brew status phase of a paused brew (the original app: 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused). */
+const PHASE_PAUSED = 5
 const LOG_SIZE = 100
 
 /**
@@ -70,8 +73,8 @@ export class DeviceHub extends EventEmitter {
   /** Full recipes (and how the device labels them) of running multi-infusion brews, keyed by serial number. */
   readonly #sessions = new Map<string, { recipe: BrewRecipe, display: TeaDisplay }>()
   /** Cancel commands waiting for the device to show its pause screen, keyed by serial number. */
-  readonly #pendingCancels = new Map<string, NodeJS.Timeout>()
-  /** How long a cancel waits after the pause it needs; shorter in tests. */
+  readonly #pendingCancels = new Map<string, { ws: WebSocket, timer: NodeJS.Timeout }>()
+  /** How long a cancel waits at most for the pause report; shorter in tests. */
   cancelAfterPauseMs = CANCEL_AFTER_PAUSE_MS
 
   constructor() {
@@ -171,12 +174,8 @@ export class DeviceHub extends EventEmitter {
     if (action === 'cancel' && isBrewing(state) && !state.paused) {
       ws.send(JSON.stringify(remoteTeaMessage(serialNumber, 'pause')))
       this.record(serialNumber, 'brewControl', 'pause')
-      this.#pendingCancels.set(serialNumber, setTimeout(() => {
-        this.#pendingCancels.delete(serialNumber)
-        if (this.#sockets.get(serialNumber) !== ws) return
-        ws.send(JSON.stringify(remoteTeaMessage(serialNumber, 'cancel')))
-        this.record(serialNumber, 'brewControl', 'cancel')
-      }, this.cancelAfterPauseMs))
+      const timer = setTimeout(() => this.#sendPendingCancel(serialNumber), this.cancelAfterPauseMs)
+      this.#pendingCancels.set(serialNumber, { ws, timer })
     } else {
       ws.send(JSON.stringify(remoteTeaMessage(serialNumber, action)))
       this.record(serialNumber, 'brewControl', action)
@@ -191,13 +190,23 @@ export class DeviceHub extends EventEmitter {
     return true
   }
 
+  /** Sends the cancel that waited for the pause screen, if the device is still on the same connection. */
+  #sendPendingCancel(serialNumber: string) {
+    const pending = this.#pendingCancels.get(serialNumber)
+    if (!pending) return
+    this.#clearPendingCancel(serialNumber)
+    if (this.#sockets.get(serialNumber) !== pending.ws) return
+    pending.ws.send(JSON.stringify(remoteTeaMessage(serialNumber, 'cancel')))
+    this.record(serialNumber, 'brewControl', 'cancel')
+  }
+
   #clearPendingCancel(serialNumber: string) {
-    clearTimeout(this.#pendingCancels.get(serialNumber))
+    clearTimeout(this.#pendingCancels.get(serialNumber)?.timer)
     this.#pendingCancels.delete(serialNumber)
   }
 
   close() {
-    for (const timer of this.#pendingCancels.values()) clearTimeout(timer)
+    for (const { timer } of this.#pendingCancels.values()) clearTimeout(timer)
     this.#pendingCancels.clear()
     for (const ws of this.#wss.clients) ws.terminate()
     this.#wss.close()
@@ -299,6 +308,7 @@ export class DeviceHub extends EventEmitter {
         }
         state.brewStatus = brew
         state.brewStatusAt = Date.now()
+        if (brew?.phase === PHASE_PAUSED) this.#sendPendingCancel(serialNumber)
         this.record(serialNumber, 'brewStatus')
         break
       }

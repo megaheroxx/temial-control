@@ -144,16 +144,30 @@ test('cancel, pause and resume are forwarded as remoteTea', async () => {
 })
 
 test('a running brew is paused before it is cancelled', async () => {
-  app.hub.cancelAfterPauseMs = 50
-  sendFromDevice('brewStatus', { remainingTotalTime: 120, temperature: 80 })
+  const cancelBrew = () => fetch(`${base}/api/devices/${SERIAL}/control`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'cancel' }) })
+  sendFromDevice('brewStatus', { remainingTotalTime: 120, temperature: 80, phase: 3 })
   await waitFor(() => app.hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 120)
-  const pause = nextMessage(device)
-  const res = await fetch(`${base}/api/devices/${SERIAL}/control`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'cancel' }) })
-  assert.equal(res.status, 202)
+
+  // The cancel follows as soon as the device reports its pause screen (phase 5).
+  let pause = nextMessage(device)
+  assert.equal((await cancelBrew()).status, 202)
   assert.deepEqual((await pause).content, { action: 'pause', userId: 0 }, 'the Temial only cancels from its pause screen')
-  const cancel = nextMessage(device)
+  let cancel = nextMessage(device)
+  const reported = Date.now()
+  sendFromDevice('brewStatus', { remainingTotalTime: 110, temperature: 80, phase: 5 })
   assert.deepEqual((await cancel).content, { action: 'cancel', userId: 0 })
+  assert.ok(Date.now() - reported < 1000, 'no fixed wait once the pause is reported')
   assert.equal(app.hub.get(SERIAL)?.paused, false)
+
+  // Without a pause report the cancel goes out after a timeout.
+  app.hub.cancelAfterPauseMs = 50
+  sendFromDevice('brewStatus', { remainingTotalTime: 100, temperature: 80, phase: 3 })
+  await waitFor(() => app.hub.get(SERIAL)?.brewStatus?.phase === 3)
+  pause = nextMessage(device)
+  await cancelBrew()
+  await pause
+  cancel = nextMessage(device)
+  assert.deepEqual((await cancel).content, { action: 'cancel', userId: 0 })
 
   // Already paused: cancel goes out right away.
   const paused = nextMessage(device)

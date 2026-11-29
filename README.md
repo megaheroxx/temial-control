@@ -109,7 +109,7 @@ All routes live under `/api`. If `APP_TOKEN` is set, every request needs the hea
 | `GET` | `/api/devices` | All known devices with their latest status |
 | `POST` | `/api/devices/:serial/brew` | Brew. Body: `{ name, temperature, duration, volume, preWashTime }`, optionally `infusions: [{ temperature, duration }, …]` for further infusions (up to 5 in total) and `startInSeconds` for a timer (default 10, at most 86400). With `presetId` (and optionally `color`) the Temial shows the preset's name instead of "Manual tea" |
 | `POST` | `/api/devices/:serial/infusion` | Multiple infusions: `{ "action": "next" }` starts the next one, `{ "action": "done" }` finishes the session |
-| `POST` | `/api/devices/:serial/control` | Control a running brew. Body: `{ "action": "cancel" }`, `"pause"` or `"resume"`. The Temial only cancels from its pause screen, so a running brew is paused first and cancelled two seconds later |
+| `POST` | `/api/devices/:serial/control` | Control a running brew. Body: `{ "action": "cancel" }`, `"pause"` or `"resume"`. The Temial only cancels from its pause screen, so a running brew is paused first and cancelled once the Temial reports the pause, as the original app did |
 | `GET` | `/api/usage` | Number of brews per tea name (without cancelled ones) |
 | `GET` | `/api/stats` | Statistics: cups today, this week, in total, litres, last 7 days, favourite teas |
 | `GET` | `/api/history?limit=50` | History of brews, newest first |
@@ -219,7 +219,7 @@ Entity IDs depend on the serial number and language. You can find them on the de
 
 ## Known limitations
 
-- What the numeric values `deviceState`, `activityState` and `phase` mean is undocumented. The dashboard shows them raw.
+- What the numeric values `deviceState` and `activityState` mean is undocumented. For `phase` the original app uses 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense and 5 paused. The dashboard shows the values raw.
 - Cancel, pause and resume use the `remoteTea` command of Vorwerk's original app. Cleaning and descaling are still unknown.
 - Showing the preset's name on the Temial (`teaId` -30) comes from the original app and still has to be confirmed on a real device.
 - The value ranges in [src/validation.ts](src/validation.ts) are chosen conservatively. The device's real limits are unknown.

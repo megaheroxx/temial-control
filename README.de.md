@@ -109,7 +109,7 @@ Alle Routen liegen unter `/api`. Ist `APP_TOKEN` gesetzt, braucht jede Anfrage d
 | `GET` | `/api/devices` | Alle bekannten Geräte mit letztem Status |
 | `POST` | `/api/devices/:serial/brew` | Brühen. Body: `{ name, temperature, duration, volume, preWashTime }`, optional `infusions: [{ temperature, duration }, …]` für weitere Aufgüsse (insgesamt bis zu 5) und `startInSeconds` für einen Timer (Standard 10, höchstens 86400). Mit `presetId` (und optional `color`) zeigt die Temial den Namen des Presets statt „Manual tea“ |
 | `POST` | `/api/devices/:serial/infusion` | Mehrere Aufgüsse: `{ "action": "next" }` startet den nächsten, `{ "action": "done" }` beendet die Zubereitung |
-| `POST` | `/api/devices/:serial/control` | Laufendes Brühen steuern. Body: `{ "action": "cancel" }`, `"pause"` oder `"resume"`. Die Temial bricht nur aus dem Pause-Bildschirm ab, deshalb wird ein laufender Brühvorgang erst pausiert und zwei Sekunden später abgebrochen |
+| `POST` | `/api/devices/:serial/control` | Laufendes Brühen steuern. Body: `{ "action": "cancel" }`, `"pause"` oder `"resume"`. Die Temial bricht nur aus dem Pause-Bildschirm ab, deshalb wird ein laufender Brühvorgang erst pausiert und abgebrochen, sobald die Temial die Pause meldet, wie in der Original-App |
 | `GET` | `/api/stats` | Statistik: Tassen heute, diese Woche, insgesamt, Liter, letzte 7 Tage, Lieblingstees |
 | `GET` | `/api/history?limit=50` | Verlauf der Brühvorgänge, neueste zuerst |
 | `GET` | `/api/presets` | Presets auflisten |
@@ -218,7 +218,7 @@ Die Entity-IDs hängen von Seriennummer und Sprache ab. Du findest sie auf der G
 
 ## Bekannte Grenzen
 
-- Was die Zahlenwerte `deviceState`, `activityState` und `phase` bedeuten, ist nicht dokumentiert. Das Dashboard zeigt sie roh an.
+- Was die Zahlenwerte `deviceState` und `activityState` bedeuten, ist nicht dokumentiert. Für `phase` nutzt die Original-App 1 Vorspülen, 2 Aufheizen, 3 Ziehen, 4 bereit zum Ausgießen und 5 pausiert. Das Dashboard zeigt die Werte roh an.
 - Abbrechen, Pausieren und Fortsetzen nutzen den Befehl `remoteTea` der Original-App von Vorwerk. Reinigen und Entkalken sind weiterhin nicht bekannt.
 - Den Preset-Namen auf der Temial anzuzeigen (`teaId` -30) stammt aus der Original-App und muss am echten Gerät noch bestätigt werden.
 - Die Wertebereiche in [src/validation.ts](src/validation.ts) sind vorsichtig gewählt. Die echten Grenzen des Geräts sind unbekannt.
