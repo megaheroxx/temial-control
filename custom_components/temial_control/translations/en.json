@@ -70,6 +70,7 @@
           "cleaning_long": "Cleaning",
           "descaling": "Descaling",
           "pump_draining": "Emptying the pump",
+          "cancelling": "Cancelling",
           "error": "Error"
         }
       },

@@ -202,6 +202,40 @@ test('the paused state follows the device', async () => {
   await waitFor(() => hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 0)
 })
 
+test('a brew cancelled at the Temial itself ends right away', async () => {
+  const hub = app.hub
+  hub.pauseSettleMs = 0
+  const startBrew = async (name: string) => {
+    const received = nextMessage(device)
+    await fetch(`${base}/api/devices/${SERIAL}/brew`, { method: 'POST', headers: auth, body: JSON.stringify({ ...recipe, name }) })
+    await received
+    sendFromDevice('brewStatus', { remainingTotalTime: 120, temperature: 80, phase: 3 })
+    await waitFor(() => hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 120)
+  }
+
+  // Brew phase 6: cancelled, even though time is left.
+  await startBrew('Abbruch-Phase')
+  const count = app.history.list(500).length
+  sendFromDevice('brewStatus', { remainingTotalTime: 100, temperature: 80, phase: 6 })
+  await waitFor(() => hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 0)
+  await waitFor(() => app.history.list(1)[0].status === 'cancelled')
+  sendFromDevice('brewStatus', { remainingTotalTime: 100, temperature: 80, phase: 6 })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.equal(app.history.list(500).length, count, 'a cancelled report is no new brew at the device')
+
+  // Device state 6: cancelling.
+  await startBrew('Abbruch-Status')
+  sendFromDevice('deviceStatus', { lidClosed: true, deviceState: 6 })
+  await waitFor(() => app.history.list(1)[0].status === 'cancelled')
+  assert.equal(hub.get(SERIAL)?.brewStatus?.remainingTotalTime, 0)
+
+  // Device state 0 without a final report: over.
+  await startBrew('Ohne-Meldung')
+  sendFromDevice('deviceStatus', { lidClosed: true, deviceState: 0 })
+  await waitFor(() => app.history.list(1)[0].status === 'done')
+  assert.equal(hub.get(SERIAL)?.brewStatus?.remainingTotalTime, 0)
+})
+
 test('brewingComplete ends the brew immediately', async () => {
   sendFromDevice('brewStatus', { remainingTotalTime: 90, temperature: 80 })
   await waitFor(() => app.hub.get(SERIAL)?.brewStatus?.remainingTotalTime === 90)

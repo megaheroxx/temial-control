@@ -166,7 +166,7 @@ Danach unter **Einstellungen → Geräte & Dienste → Integration hinzufügen �
 
 | Typ | Entitäten |
 |---|---|
-| Sensoren | Aktivität (bereit, in Verwendung, brüht, Kurzspülung, Reinigung, Entkalken, Restentleerung der Pumpe, Fehler), Fehlercode, Restzeit, Brühtemperatur, Gepumpte Menge, Restliches Frischwasser, Letzter Tee, dazu als Diagnose Brühphase, WLAN-Signal, Firmware und Wasserhärte |
+| Sensoren | Aktivität (bereit, in Verwendung, brüht, Kurzspülung, Reinigung, Entkalken, Restentleerung der Pumpe, wird abgebrochen, Fehler), Fehlercode, Restzeit, Brühtemperatur, Gepumpte Menge, Restliches Frischwasser, Letzter Tee, dazu als Diagnose Brühphase, WLAN-Signal, Firmware und Wasserhärte |
 | Binärsensoren | Verbunden, Brüht, Deckel geschlossen, Brühkammer eingesetzt, Frischwasser fehlt, Abwassertank voll, Abwassertank fehlt, Entkalken empfohlen, Reinigung empfohlen, Filterwechsel empfohlen |
 | Buttons | „… brühen“ für jedes Preset aus der App. Neue Presets erscheinen automatisch. |
 
@@ -218,7 +218,7 @@ Die Entity-IDs hängen von Seriennummer und Sprache ab. Du findest sie auf der G
 
 ## Bekannte Grenzen
 
-- Die Bedeutung der Gerätewerte stammt aus der Original-App: `deviceState` 0 bereit, 2 Kurzspülung, 3 Reinigung, 4 Entkalken, 5 Restentleerung der Pumpe, 6 brüht; `phase` 1 Vorspülen, 2 Aufheizen, 3 Ziehen, 4 bereit zum Ausgießen, 5 pausiert; `descaling`, `cleaningShort`, `cleaningLong` und `filterChange` 1 oder 2 heißen fällig. Was die einzelnen Fehlercodes bedeuten, ist unbekannt; die Original-App zeigte nur die Nummer.
+- Die Bedeutung der Gerätewerte stammt aus der Original-App: `deviceState` 0 bereit, 1 brüht, 2 Kurzspülung, 3 Reinigung, 4 Entkalken, 5 Restentleerung der Pumpe, 6 wird abgebrochen; `phase` 1 Vorspülen, 2 Aufheizen, 3 Ziehen, 4 bereit zum Ausgießen, 5 pausiert, 6 abgebrochen, 8 fertig; `descaling`, `cleaningShort`, `cleaningLong` und `filterChange` 1 oder 2 heißen fällig. Was die einzelnen Fehlercodes bedeuten, ist unbekannt; die Original-App zeigte nur die Nummer.
 - Abbrechen, Pausieren und Fortsetzen nutzen den Befehl `remoteTea` der Original-App von Vorwerk. Reinigen und Entkalken sind weiterhin nicht bekannt.
 - Den Preset-Namen auf der Temial anzuzeigen (`teaId` -30) stammt aus der Original-App und muss am echten Gerät noch bestätigt werden.
 - Die Wertebereiche in [src/validation.ts](src/validation.ts) sind vorsichtig gewählt. Die echten Grenzen des Geräts sind unbekannt.

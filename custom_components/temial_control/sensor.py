@@ -29,8 +29,12 @@ class TemialSensorDescription(SensorEntityDescription):
 
 
 # Device states as the original app names them.
-DEVICE_ACTIVITIES = {2: "cleaning_short", 3: "cleaning_long", 4: "descaling", 5: "pump_draining", 6: "brewing"}
-ACTIVITY_OPTIONS = ["ready", "in_use", "brewing", "cleaning_short", "cleaning_long", "descaling", "pump_draining", "error"]
+DEVICE_ACTIVITIES = {
+    1: "brewing", 2: "cleaning_short", 3: "cleaning_long", 4: "descaling", 5: "pump_draining", 6: "cancelling",
+}
+ACTIVITY_OPTIONS = [
+    "ready", "in_use", "brewing", "cleaning_short", "cleaning_long", "descaling", "pump_draining", "cancelling", "error",
+]
 
 
 def _activity(device: dict[str, Any]) -> StateType:

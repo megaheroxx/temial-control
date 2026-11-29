@@ -167,7 +167,7 @@ Then go to **Settings → Devices & services → Add integration → "Temial Con
 
 | Type | Entities |
 |---|---|
-| Sensors | Activity (ready, in use, brewing, short rinse, cleaning, descaling, emptying the pump, error), error code, remaining time, brewing temperature, pumped volume, remaining fresh water, last tea, plus diagnostic brewing phase, Wi-Fi signal, firmware and water hardness |
+| Sensors | Activity (ready, in use, brewing, short rinse, cleaning, descaling, emptying the pump, cancelling, error), error code, remaining time, brewing temperature, pumped volume, remaining fresh water, last tea, plus diagnostic brewing phase, Wi-Fi signal, firmware and water hardness |
 | Binary sensors | Connected, brewing, lid closed, brewing chamber inserted, fresh water missing, waste water tank full, waste water tank missing, descaling recommended, cleaning recommended, filter change recommended |
 | Buttons | "Brew …" for every preset from the app. New presets appear automatically. |
 
@@ -219,7 +219,7 @@ Entity IDs depend on the serial number and language. You can find them on the de
 
 ## Known limitations
 
-- The meaning of the device's values comes from the original app: `deviceState` 0 ready, 2 short rinse, 3 cleaning, 4 descaling, 5 emptying the pump, 6 brewing; `phase` 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused; `descaling`, `cleaningShort`, `cleaningLong` and `filterChange` 1 or 2 mean due. What the individual error codes mean is unknown; the original app only showed the number.
+- The meaning of the device's values comes from the original app: `deviceState` 0 ready, 1 brewing, 2 short rinse, 3 cleaning, 4 descaling, 5 emptying the pump, 6 cancelling; `phase` 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused, 6 cancelled, 8 completed; `descaling`, `cleaningShort`, `cleaningLong` and `filterChange` 1 or 2 mean due. What the individual error codes mean is unknown; the original app only showed the number.
 - Cancel, pause and resume use the `remoteTea` command of Vorwerk's original app. Cleaning and descaling are still unknown.
 - Showing the preset's name on the Temial (`teaId` -30) comes from the original app and still has to be confirmed on a real device.
 - The value ranges in [src/validation.ts](src/validation.ts) are chosen conservatively. The device's real limits are unknown.

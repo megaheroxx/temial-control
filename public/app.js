@@ -91,7 +91,7 @@ function isBrewing(state) {
 }
 
 /** Brew phases as the original Vorwerk app names them; unknown values are shown as they are. */
-const PHASES = [1, 2, 3, 4, 5]
+const PHASES = [1, 2, 3, 4, 5, 6, 8]
 const phaseLabel = (phase) => PHASES.includes(phase) ? t(`phase.${phase}`) : String(phase ?? '–')
 
 function renderDevices() {
@@ -125,6 +125,7 @@ function renderScreen(card, state) {
   }
 
   if (status && MAINTENANCE.includes(status.deviceState)) return set('ready', 'clock', t(`maintenance.${status.deviceState}`), t('maintenance.text'))
+  if (status?.deviceState === 6) return set('ready', 'clock', t('device.cancelling'), t('maintenance.text'))
   const problem = status && PROBLEMS.find(([check]) => check(status))
   if (problem) return set('problem', 'alert', t(problem[1]), t('device.thenBrew'))
   if (state.scheduled && state.scheduled.startsAt > Date.now()) {

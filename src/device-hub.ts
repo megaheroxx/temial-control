@@ -56,8 +56,16 @@ const COMMAND_MATCH_MS = 90_000
  * PHASE_PAUSED, or after this long if that report does not come.
  */
 const CANCEL_AFTER_PAUSE_MS = 5_000
-/** Brew status phase of a paused brew (the original app: 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused). */
+/**
+ * Brew status phases as the original app names them:
+ * 1 pre-wash, 2 heating, 3 steeping, 4 ready to dispense, 5 paused, 6 cancelled, 8 completed.
+ */
 const PHASE_PAUSED = 5
+const PHASE_CANCELLED = 6
+const PHASE_COMPLETED = 8
+/** Device states as the original app names them: 0 ready, 1 brewing, 2 to 5 maintenance, 6 cancelling. */
+const DEVICE_STATE_READY = 0
+const DEVICE_STATE_CANCELLING = 6
 /** After our own pause, resume or cancel, the device's phase may lag behind for this long. */
 const PAUSE_SETTLE_MS = 5_000
 const LOG_SIZE = 100
@@ -207,6 +215,15 @@ export class DeviceHub extends EventEmitter {
     this.record(serialNumber, 'brewControl', 'cancel')
   }
 
+  /** Marks the running brew as over; a cancelled brew also ends a multi-infusion session. */
+  #endBrew(state: DeviceState, status: 'done' | 'cancelled', wasBrewing: boolean) {
+    if (state.brewStatus) state.brewStatus = { ...state.brewStatus, remainingTotalTime: 0 }
+    state.paused = false
+    this.#clearPendingCancel(state.serialNumber)
+    if (status === 'cancelled') this.#endSession(state)
+    if (wasBrewing) this.emit('brewEnded', state.serialNumber, status)
+  }
+
   #clearPendingCancel(serialNumber: string) {
     clearTimeout(this.#pendingCancels.get(serialNumber)?.timer)
     this.#pendingCancels.delete(serialNumber)
@@ -289,19 +306,27 @@ export class DeviceHub extends EventEmitter {
         state.versions = content as VersionInfo
         this.record(serialNumber, 'checkUpdate', content)
         break
-      case 'deviceStatus':
-        state.deviceStatus = content as DeviceStatus
+      case 'deviceStatus': {
+        const status = content as DeviceStatus
+        state.deviceStatus = status
+        // The device left its brewing state: cancelled at the Temial, or over without a final report.
+        if (isBrewing(state)) {
+          if (status?.deviceState === DEVICE_STATE_CANCELLING) this.#endBrew(state, 'cancelled', true)
+          else if (status?.deviceState === DEVICE_STATE_READY) this.#endBrew(state, 'done', true)
+        }
         this.record(serialNumber, 'deviceStatus')
         break
+      }
       case 'brewStatus': {
         const brew = content as BrewStatus
         const wasBrewing = isBrewing(state)
+        const ended = brew?.phase === PHASE_CANCELLED || brew?.phase === PHASE_COMPLETED
         // A timer brew starts long after the command, so it counts as ours while it is scheduled.
         const fromCommand = state.scheduled !== null
           || (state.lastBrew !== null && Date.now() - state.lastBrew.sentAt < COMMAND_MATCH_MS)
-        if (brew?.remainingTotalTime > 0) state.scheduled = null
+        if (brew?.remainingTotalTime > 0 && !ended) state.scheduled = null
         // A brew we did not start: someone pressed start at the Temial itself.
-        if (!wasBrewing && !fromCommand && brew?.remainingTotalTime > 0) {
+        if (!wasBrewing && !fromCommand && !ended && brew?.remainingTotalTime > 0) {
           this.emit('brewStarted', {
             serialNumber,
             // No name: clients show their own label for brews started at the device.
@@ -315,6 +340,12 @@ export class DeviceHub extends EventEmitter {
         }
         state.brewStatus = brew
         state.brewStatusAt = Date.now()
+        // Cancelled or completed at the Temial itself: the brew is over even if time was left.
+        if (ended) {
+          this.#endBrew(state, brew.phase === PHASE_CANCELLED ? 'cancelled' : 'done', wasBrewing)
+          this.record(serialNumber, 'brewStatus')
+          break
+        }
         if (brew?.phase === PHASE_PAUSED) this.#sendPendingCancel(serialNumber)
         // Follow the device, also when it was paused or resumed at the Temial itself.
         if (typeof brew?.phase === 'number' && Date.now() - (this.#pauseControlAt.get(serialNumber) ?? 0) > this.pauseSettleMs) {
